@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 
+from typing import Annotated
 from fastapi.middleware.cors import CORSMiddleware
 from app.db.database import create_db_and_tables
 
@@ -7,6 +8,10 @@ from app.core.config import settings
 
 from contextlib import asynccontextmanager
 
+# routers
+from app.api.v1.endpoints import users
+# tables to be charged
+import app.db.models
 
 
 @asynccontextmanager
@@ -24,5 +29,4 @@ app.add_middleware(
     allow_headers=settings.ALLOW_HEADERS,
 )
 
-
-
+app.include_router(users.router)
