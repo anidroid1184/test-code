@@ -8,10 +8,6 @@ from jwt.exceptions import InvalidTokenError
 from pwdlib import PasswordHash
 from pydantic import BaseModel
 
-# openssl rand -hex 32
-SECRET_KEY = "493868f926d8e66636c3ea58d7dafaacb8548518eef9559cc8438ce2bb2f0f23"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 fake_users_db = {
     "johndoe": {
