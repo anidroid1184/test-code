@@ -1,4 +1,4 @@
-from sqlmodel import create_engine, text, SQLModel, Session
+from sqlmodel import create_engine, SQLModel, Session
 from fastapi import Depends
 from typing import Annotated
 from app.core.config import settings
@@ -22,5 +22,6 @@ def get_session():
     print("session created")
     with Session(engine) as session:
         yield session
+    
 
 SessionDep = Annotated[Session, Depends(get_session)]

@@ -1,7 +1,7 @@
 from app.db.database import SessionDep
 from fastapi import APIRouter, HTTPException
 from app.db.schemas.users import UserPublic, UserCreate
-from app.api.v1.services.users import create_user
+from app.services.users import create_user
 from sqlmodel import select
 
 
