@@ -12,6 +12,8 @@ from app.core.security import (
     verify_password,
     DUMMY_HASH,
     oauth2_scheme,
+    get_password_hash,
+    create_access_token
 )
 from sqlmodel import select
 from app.core.config import settings
@@ -27,7 +29,7 @@ def get_user(session: SessionDep, email: EmailStr):
 
 def get_users(session: SessionDep):
     statement = select(User)
-    return session.exec(statement)
+    return session.exec(statement).all()
 
 
 def autheticate_user(session: SessionDep, email: EmailStr, password: str):
@@ -52,7 +54,8 @@ async def get_current_user(
         payload = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
-        email: EmailStr | None = payload.get("email")
+        # for RFC 7519 standart email = sub
+        email: EmailStr | None = payload.get("sub")
         if email is None:
             raise credentials_exception
         token_data = LoginRequest(email=email)
@@ -66,8 +69,18 @@ async def get_current_user(
 
 def create_user(session: SessionDep, user: UserCreate) -> User:
     """Create a new User in the database"""
-    # validate instance
-    db_user = User.model_validate(user)
+    # create password
+    hashed_password = get_password_hash(user.password)
+    user_data = user.model_dump(exclude={"password"})
+    token = create_access_token(user_data)
+
+    db_user = User(
+        # most pythonic form to pass paramethers
+        **user_data,
+        hashed_password=hashed_password,
+        token=token
+
+    )
     session.add(db_user)
     session.commit()
     session.refresh(db_user)
@@ -91,7 +104,7 @@ def update_user(session: SessionDep, user: UserUpdate, user_id: int) -> User:
     return db_user
 
 
-def delete_user(session: SessionDep, user: UserUpdate, user_id: int):
+def delete_user(session: SessionDep, user_id: int):
     db_user = session.get(User, user_id)
     if not db_user:
         raise HTTPException(
