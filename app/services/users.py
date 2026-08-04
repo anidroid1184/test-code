@@ -1,6 +1,67 @@
+"""
+Interacts directly with db.
+"""
+
 from app.db.database import SessionDep
-from app.db.schemas.users import UserCreate, UserPublic
-from app.db.models.users import UserBase, User
+from pydantic import EmailStr
+from app.db.schemas.users import UserCreate, UserUpdate
+from app.db.models.users import User
+from app.api.v1.auth.model import LoginRequest
+from typing import Annotated
+from app.core.security import (
+    verify_password,
+    DUMMY_HASH,
+    oauth2_scheme,
+)
+from sqlmodel import select
+from app.core.config import settings
+from fastapi import HTTPException, status, Depends
+
+import jwt
+
+
+def get_user(session: SessionDep, email: EmailStr):
+    statement = select(User).where(User.email == email)
+    return session.exec(statement).first()
+
+
+def get_users(session: SessionDep):
+    statement = select(User)
+    return session.exec(statement)
+
+
+def autheticate_user(session: SessionDep, email: EmailStr, password: str):
+    user = get_user(session, email)
+    if not user:
+        verify_password(password, DUMMY_HASH)
+        return False
+    if not verify_password(password, user.hashed_password):
+        return False
+    return user
+
+
+async def get_current_user(
+    session: SessionDep, token: Annotated[str, Depends(oauth2_scheme)]
+):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+        )
+        email: EmailStr | None = payload.get("email")
+        if email is None:
+            raise credentials_exception
+        token_data = LoginRequest(email=email)
+    except jwt.InvalidTokenError:
+        raise credentials_exception
+    user = get_user(session, email=token_data.email)
+    if user is None:
+        raise credentials_exception
+    return user
 
 
 def create_user(session: SessionDep, user: UserCreate) -> User:
@@ -11,3 +72,30 @@ def create_user(session: SessionDep, user: UserCreate) -> User:
     session.commit()
     session.refresh(db_user)
     return db_user
+
+
+def update_user(session: SessionDep, user: UserUpdate, user_id: int) -> User:
+    db_user = session.get(User, user_id)
+    if not db_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not Found"
+        )
+
+    # exclude non-updated atributes
+    user_dict = user.model_dump(exclude_unset=True)
+    db_user.sqlmodel_update(user_dict)
+    session.add(db_user)
+    session.commit()
+    session.refresh(db_user)
+
+    return db_user
+
+
+def delete_user(session: SessionDep, user: UserUpdate, user_id: int):
+    db_user = session.get(User, user_id)
+    if not db_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not Found"
+        )
+    session.delete(db_user)
+    session.commit()

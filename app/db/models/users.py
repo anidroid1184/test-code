@@ -1,4 +1,5 @@
 from sqlmodel import Field, SQLModel
+from pydantic import EmailStr
 from datetime import datetime, UTC
 from typing import Optional
 
@@ -21,7 +22,7 @@ class UserBase(SQLModel):
     date_birth: datetime = Field(default_factory=lambda: datetime.now(UTC))
     address: str
     mobile_phone: str
-    email: str
+    email: EmailStr
 
 class User(UserBase, table=True):
     """
