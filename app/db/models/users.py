@@ -23,6 +23,7 @@ class UserBase(SQLModel):
     address: str
     mobile_phone: str
     email: EmailStr
+    session_active: bool
 
 class User(UserBase, table=True):
     """
